@@ -11,7 +11,7 @@ canvas{width:100%;display:block}footer{border-top:1px solid #8294A444}input{acce
 <main><header><strong><small>高一物理　06</small>黑體輻射</strong><nav></nav><button id="full">全螢幕 ⛶</button></header>
 <canvas width="1440" height="716" aria-label="空腔、能階與黑體光譜動畫"></canvas>
 <footer><button id="play">Ⅱ 暫停</button><button id="reset">↺ 重播</button>
-<section id="timeline"><input type="range" min="0" step=".01" value="0" id="seek" aria-label="播放進度"><output id="clock"></output></section>
+<select id="cue" aria-label="跳到指定過程" style="font:inherit;color:#4DD0C8;background:#101823;border:1px solid #8294A4;border-radius:.4em;padding:.42em"><option value="0">小孔熱像</option><option value="3">入射與反射</option><option value="10">振子吸收</option><option value="13">腔內放光</option><option value="19">加熱腔壁</option><option value="25">向外輻射</option></select><section id="timeline"><input type="range" min="0" step=".01" value="0" id="seek" aria-label="播放進度"><output id="clock"></output></section>
 <section id="heat" hidden><label for="temp">溫度</label><input type="range" id="temp" min="3000" max="7000" step="50" value="5000"><output id="read"></output><button id="pin">保留曲線</button><button id="clear">清除對照</button></section>
 <button id="law" hidden>看普朗克公式</button><button id="prev">← 上一步</button><button id="next">下一步 →</button></footer></main>
 <script>
@@ -19,48 +19,28 @@ const $=id=>document.getElementById(id),canvas=document.querySelector('canvas'),
 {white:W,muted:M,teal:A,sky:B,gold:Y,coral:R,violet:V,orange:O,background:D,green:G}={"background":"#101823","white":"#F2F5F7","muted":"#8294A4","teal":"#4DD0C8","coral":"#FF6B6B","violet":"#C084FC","cyan":"#4DD0E1","gold":"#FFD166","light_gold":"#FFE08A","sky":"#74D8FF","orange":"#FFBE78","green":"#A6E7B2"}
 const pi=Math.PI, sin=Math.sin,cos=Math.cos,clamp=x=>Math.max(0,Math.min(1,x)),mix=(a,b,u)=>a+(b-a)*clamp(u)
 let scene=0,t=0,playing=true,T=5000,pins=[3000,4000,6000,7000],last=performance.now()
-const names=['小孔與空腔','加熱與放光','動態平衡','連續光譜','溫度與峰值'],duration=[17,20,18,19,16]
+const names=['空腔、吸收與放光','動態平衡','連續光譜','溫度與峰值'],duration=[34,18,19,16]
 function txt(s,x,y,size=26,color=W,align='left',bold=false){
  g.font=(bold?'bold ':'')+size+'px "PingFang TC","Microsoft JhengHei",sans-serif';g.textAlign=align;g.textBaseline='middle';g.fillStyle=color;g.fillText(s,x,y)}
 function line(pts,c=M,w=2,dash=[]){g.beginPath();for(let [x,y] of pts)g.lineTo(x,y);g.strokeStyle=c;g.lineWidth=w;g.setLineDash(dash);g.stroke();g.setLineDash([])}
 function dot(x,y,r,c,glow=0){g.shadowBlur=glow;g.shadowColor=c;g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,2*pi);g.fill();g.shadowBlur=0}
 function arrow(x,y,u,v,c){let a=Math.atan2(v-y,u-x);line([[x,y],[u,v]],c,4);line([[u-15*cos(a-.45),v-15*sin(a-.45)],[u,v],[u-15*cos(a+.45),v-15*sin(a+.45)]],c,4)}
 function title(s,sub){txt(s,55,55,40,W,'left',true);txt(sub,1385,55,23,M,'right')}
-function caption(a,b){line([[55,596],[1385,596]],M+'55');txt(a,720,633,31,Y,'center',true);txt(b,720,681,25,W,'center');canvas.setAttribute('aria-label',a+'。'+b)}
+function caption(a,b){line([[55,596],[1385,596]],M+'55');txt(a,720,633,31,Y,'center',true);txt(b,720,681,25,W,'center');canvas.setAttribute('aria-label',a+' '+b)}
 function wave(x,y,c,len=34,dir=1){let p=[];for(let i=-62;i<=62;i++)p.push([x+i,y+22*Math.exp(-i*i/1280)*sin(2*pi*i/len)]);line(p,c,4);arrow(x-22*dir,y+35,x+22*dir,y+35,c)}
 function cavity(){
- title('三塊金屬的表面不同，為什麼小孔一樣亮？','第 4–5 頁　／　熱像示意')
- for(let i=0;i<3;i++){
- let x=64+i*126;let grad=g.createLinearGradient(x,0,x+118,0);grad.addColorStop(0,[V,O,B][i]+'55');grad.addColorStop(.6,[V,O,B][i]+'bb');grad.addColorStop(1,[V,O,B][i]+'77');g.fillStyle=grad;g.fillRect(x,180,118,295);dot(x+59,328,10,Y,25);dot(x+59,328,5,W)}
- txt('同溫、深孔，開口很小',250,525,25,W,'center')
- line([[263,319],[573,144]],M,2,[6,7]);line([[263,337],[573,523]],M,2,[6,7])
- let wall=[[1170,298],[1170,144],[573,144],[573,523],[1170,523],[1170,368]]
- line(wall,O+'44',30);line(wall,O,4);txt('恆溫腔壁',860,110,23,O,'center')
- let path
- // Choose an oblique ray that strikes solid wall on every bounce.
- path=[[1370,410],[736.67,144],[573,212.74],[1170,463.48],[1028.29,523],[573,331.78]]
- if(t<7){let a=clamp(t/6)*5;let p=path.slice(0,1+Math.floor(a));if(a<5){let i=Math.floor(a);p.push(path[i].map((v,j)=>mix(v,path[i+1][j],a-i)))}
- line(p,B,3);let [x,y]=p.at(-1);dot(x,y,8,B,25);if(t>=6)dot(x,y,15,Y,28);txt(t<6?'入射光':'腔壁吸收',1280,245,27,B,'center')}
- if(t>=7){
- for(let i=0;i<10;i++){let u=(t*.34+i*.271)%1,x=608+i*56;let x2=1110-i*52;let y=i%2?523:144;let c=[O,B,V,A][i%4];let xx=mix(x,x2,u),yy=mix(y,667-y,u);line([[mix(x,x2,u-.08),mix(y,667-y,u-.08)],[xx,yy]],c,3);dot(xx,yy,5,c,14);dot(x,y,7,c,10)}
- if(t>=11){let u=((t-11)/3)%1;wave(645+770*u,333,Y);txt("hν",645+770*u,286,28,Y,"center");txt('熱輻射',1280,240,27,Y,'center')}}
- if(t<7)caption('光進入深孔，多次反射後，很容易被腔壁吸收。','藍線追蹤一次入射。反射只改變傳播方向，吸收才把能量交給腔壁。')
- else if(t<11)caption('即使沒有外來光，受熱的腔壁也會發出電磁波。','腔壁不斷吸收、發射。熱平衡時，各波段的平均吸收功率與發射功率相等。')
- else caption('從外面看小孔，量到的是腔內熱輻射。','同溫且接近熱平衡時，小孔的光譜近似相同。熱像的亮色代表紅外線訊號。')
-}
-function oscillator(){
- title('加熱腔壁，電磁波從哪裡來？','普朗克模型　／　ν = f，代表頻率')
- const n=t<3?1:t<6?2:t<13?1:t<16?2:1
- const heat=clamp(t/3),goldWave=(t>=6&&t<10)||(t>=16)
+ const n=(t>=10&&t<13)||(t>=22&&t<25)?2:1
+ const heat=clamp((t-19)/3)
+ title(t<3?'同溫的金屬，為什麼小孔一樣亮？':t<13?'光進入小孔後，能量去了哪裡？':t<19?'腔壁振子怎麼交換能量？':'沒有入射光，加熱後為什麼仍會放光？','第 4–6 頁　／　普朗克模型　ν = f')
  let wall=[[782,282],[782,153],[116,153],[116,525],[782,525],[782,390]]
  line(wall,O+'35',46);line(wall,O,3)
- txt('受熱的腔壁',448,101,24,O,'center')
+ txt(t<19?'空腔剖面':'受熱的腔壁',448,101,24,O,'center')
  txt('小孔',840,255,24,W,'center')
- for(let i=0;i<3;i++){
+ if(t>=19){for(let i=0;i<3;i++){
  let x=43+i*23,p=[]
  for(let j=0;j<48;j++)p.push([x+5*sin(.16*j-5*t),360-j])
  line(p,O,3);arrow(x,303,x,278,O)}
- txt('加熱',66,401,24,O,'center')
+ txt('加熱',66,401,24,O,'center')}
  // Local axes point into the cavity. Amplitude represents energy schematically.
  function spring(x,y,a,f,level,phase,main=false){
  g.save();g.translate(x,y);g.rotate(a)
@@ -71,31 +51,73 @@ function oscillator(){
  let x=210+79*i
  for(let j=0;j<2;j++){
  let level=1+Math.floor(heat*(1.5+sin(t*1.5+i+j)))
- if(i===5&&j===0)level=t<10?2:1
+ if(i===5&&j===0)level=t<16?1:2
  spring(x,j?525:153,j?-pi/2:pi/2,i===5&&!j?1:.6+.18*(i%4),level,i===5&&!j?0:i*1.3+j)}}
  spring(116,336,0,1,n,0,true)
- txt('追蹤青色振子',530,420,24,A,'center')
- txt('n = '+n,168,260,28,A,'center',true)
- for(let a of [3,6,13,16])if(t>=a&&t<a+.5){g.globalAlpha=1-2*(t-a);dot(216+22*Math.sqrt(n)*sin(2*pi*t),336,21+60*(t-a),Y,28);g.globalAlpha=1}
- if(goldWave){
- let u=(t>=16?t-16:t-6)/4,xx=219+645*u
- wave(xx,336,Y,39);txt('hν',xx,289,32,Y,'center',true)}
- if(t>=10&&t<13){
- let u=(t-10)/3,xx=mix(605,216,u),yy=mix(199,336,u)
- g.save();g.translate(xx,yy);g.rotate(-.339);wave(0,0,Y,39,-1);g.restore()
- txt('hν',xx+57,yy+63,31,Y,'center',true)}
+ if(t>=13&&t<30)txt(t<16?'青色振子 → 上壁':t<19?'上壁振子吸收 hν':t<25?'加熱腔壁':'穿過小孔 →',530,420,24,A,'center')
+ if(t>=3)txt('n = '+n,174,260,27,A,'center',true)
+ for(let a of [10,13,22,25])if(t>=a&&t<a+.5){g.globalAlpha=1-2*(t-a);dot(216+22*Math.sqrt(n)*sin(2*pi*t),336,21+60*(t-a),Y,28);g.globalAlpha=1}
+ if(t<3){
+ txt('紅外線熱像示意',1158,145,28,W,'center')
+ for(let i=0;i<3;i++){
+ let x=965+i*132;let grad=g.createLinearGradient(x,0,x+124,0)
+ grad.addColorStop(0,[V,O,B][i]+'55');grad.addColorStop(.6,[V,O,B][i]+'bb');grad.addColorStop(1,[V,O,B][i]+'77')
+ g.fillStyle=grad;g.fillRect(x,204,124,260);dot(x+62,334,10,Y,25);dot(x+62,334,5,W)}
+ txt('同溫、深孔，開口很小',1158,520,25,W,'center')
+ line([[809,336],[948,336]],M,2,[6,6])
+ caption('不同材質的表面，熱像亮度可以不同，深孔卻幾乎一樣亮。','左圖放大其中一個小孔。先跟著入射光，觀察腔壁振子何時得到能量。')
+ return
+ }
+ if(t<11){
+ // Unfold the two specular bounces to keep speed and incidence angle fixed.
+ let start=844, slope=744/566, d=clamp((t-3)/7)*(start-216)
+ let path=[[start,336+(start-782)*slope],[782-183/slope,153],[782-555/slope,525],[216,336]]
+ let i=d<start-path[1][0]?0:d<start-path[2][0]?1:2
+ let x=start-d,y=path[i][1]+(x-path[i][0])*slope*(i===1?-1:1)
+ let pts=path.slice(0,i+1);pts.push([x,y])
+ g.globalAlpha=clamp(11-t);line(pts,B,3,[8,6]);g.globalAlpha=1
+ if(t<10){
+ // Fold every point of the travelling packet at the reflecting surfaces.
+ let packet=[],scale=Math.hypot(1,slope)
+ for(let s=-52;s<=52;s++){
+ let v=16*Math.exp(-s*s/900)*sin(2*pi*s/32)
+ let px=x+(s-v*slope)/scale, py=336+(x-782)*slope+(s*slope+v)/scale
+ let r=((py-153)%744+744)%744
+ packet.push([px,153+Math.min(r,744-r)])}
+ line(packet,B,4);dot(x,y,5,B,12)
+ if(y>222&&y<456&&x<750){
+ let a=Math.atan(slope)*(i===1?-1:1)
+ arrow(x+15*cos(a),y+15*sin(a),x-20*cos(a),y-20*sin(a),B)}
+ let labelX=x+65,labelY=Math.max(253,Math.min(423,y));g.fillStyle=D;g.fillRect(labelX-22,labelY-17,44,34);txt('hν',labelX,labelY,29,B,'center',true)}
+ }
+ if(t>=13&&t<16){
+ let u=(t-13)/3,xx=mix(216,605,u),yy=mix(336,199,u)
+ g.save();g.translate(xx,yy);g.rotate(-.339);wave(0,0,Y,39);g.restore()
+ txt('hν',xx+54,yy+62,30,Y,'center',true)}
+ if(t>=16&&t<19){
+ let y=199+9*Math.sqrt(2)*sin(2*pi*t)
+ g.beginPath();g.arc(605,y,19,0,2*pi);g.strokeStyle=Y;g.lineWidth=3;g.stroke()
+ txt('1 → 2',605,263,26,Y,'center')}
+ if(t>=25&&t<30){
+ let x=mix(216,863,(t-25)/5)
+ wave(x,336,Y,39);txt('hν',x,298,32,Y,'center',true)}
+ txt('青色振子的能量',1161,93,21,A,'center')
  txt('Eₙ = nhν',1161,139,42,W,'center',true)
  let y=475-91*n
  for(let j=0;j<=3;j++){let h=475-j*91;line([[1024,h],[1270,h]],j===n?A:M,j===n?5:2);txt('n = '+j,1001,h,23,j===n?A:M,'right');txt(['0','hν','2hν','3hν'][j],1291,h,27,j===n?A:M)}
  dot(1086,y,12,A,17)
- let up=t<6||(t>=10&&t<16)
- arrow(1172,up?373:304,1172,up?304:373,Y);txt('hν',1192,338,28,Y)
- txt(t<3?'E₁ = hν':n===2?'hν + hν = 2hν':t<10||t>=16?'2hν − hν = hν':'E₁ = hν',1155,542,32,Y,'center')
- if(t<3)caption('加熱使腔壁振子更容易升到較高能階。','看左側的青色振子。彈簧與振幅用來示意振動和能量，能階圖只計可交換的能量。')
- else if(t<6)caption('振子從周圍物質取得能量，從第 1 階升到第 2 階。','振子的能量變成 2hν，振動頻率 ν 保持不變。每一階相差 hν。')
- else if(t<10||t>=16)caption('振子下降一階，電磁波帶走一份 hν。','振子原有 2hν，放出 hν 後還剩 hν。沿著小孔方向傳播的波可以離開空腔。')
- else if(t<13)caption('腔壁的另一個振子也放出一份 hν。','這次波朝向左壁。注意它到達青色振子時，右側能階怎麼變。')
- else caption('青色振子吸收 hν，從第 1 階回到第 2 階。','能量在腔壁和輻射之間交換。單次吸收或發射一份時，能量改變量的大小是 hν。')
+ if(t>=10&&(t<19||t>=22)){
+ let up=n===2
+ arrow(1172,up?373:304,1172,up?304:373,Y);txt('hν',1192,338,28,Y)}
+ txt(t<10||t>=19&&t<22?'E₁ = hν':n===2?'hν + hν = 2hν':'2hν − hν = hν',1155,542,32,Y,'center')
+ if(t<10)caption('入射光在腔內多次反射，增加了被腔壁吸收的機會。','藍色虛線記錄光走過的路。反射時，左壁青色振子的能量還沒有改變。')
+ else if(t<13)caption('青色振子吸收一份 hν，從第 1 階升到第 2 階。','波消失，振子能量增加。彈簧的振幅表示能量大小，頻率 ν 保持不變。')
+ else if(t<16)caption('振子下降一階，放出一份 hν，這次朝向上壁。','比較右圖的能量變化與金色電磁波帶走的能量。')
+ else if(t<19)caption('上壁振子吸收這份 hν，也升高一階。','能量從左壁經由電磁波傳到上壁。熱平衡時，吸收與發射仍持續進行。')
+ else if(t<22)caption('現在沒有外來光，改由外部加熱腔壁。','振子能從周圍物質取得能量。溫度越高，處在較高能階的振子比例越大。')
+ else if(t<25)caption('青色振子再次升階，這回能量來自受熱的腔壁。','振子現在有 2hν。若它只下降一階，會放出多少能量？')
+ else if(t<30)caption('振子下降一階，放出的 hν 朝小孔前進。','這次電磁波能從小孔射出。小孔讓我們看見空腔內的熱輻射。')
+ else caption('同溫、接近熱平衡的深腔，小孔射出的光譜近乎相同。','這就是小孔近似黑體的原因。下一段看看，個別振子一直在變，整體怎麼達到平衡。')
 }
 // Spectral exitance per unit wavelength, MW/(m² μm), input nm and K.
 function power(l,k){let m=l*1e-9;return 2*pi*6.62607015e-34*299792458**2/m**5/Math.expm1(.01438776877/(m*k))*1e-12}
@@ -182,29 +204,32 @@ function temperature(){
  caption('升溫後，每個波長都變強，峰值移向短波。','溫度越高，越容易激發需要大份能量的高頻模式。短波端增加的比例更大，峰值因此左移。')
 }
 function render(){
- g.fillStyle=D;g.fillRect(0,0,1440,716);[cavity,oscillator,equilibrium,spectrum,temperature][scene]()
+ g.fillStyle=D;g.fillRect(0,0,1440,716);[cavity,equilibrium,spectrum,temperature][scene]()
+ $('cue').hidden=scene!==0
+ if(!scene)$('cue').value=[25,19,13,10,3,0].find(v=>v<=t)
  $('seek').value=t;$('clock').value=t.toFixed(1)+' / '+duration[scene]+' s';$('temp').value=T;$('read').value=T+' K'
  $('play').textContent=playing?'Ⅱ 暫停':'▶ 播放'
 }
-function go(i){scene=(i+5)%5;t=0;playing=true;last=performance.now();if(scene===4)T=3000
- formula=false;$('law').hidden=scene!==3;$('law').textContent='看普朗克公式'
- $('timeline').hidden=scene===4;$('heat').hidden=scene!==4
+function go(i){scene=(i+4)%4;t=0;playing=true;last=performance.now();if(scene===3)T=3000
+ formula=false;$('law').hidden=scene!==2;$('law').textContent='看普朗克公式'
+ $('timeline').hidden=scene===3;$('heat').hidden=scene!==3
  document.querySelectorAll('nav button').forEach((b,j)=>b.classList.toggle('active',scene===j))
- $('seek').max=duration[scene];$('next').textContent=scene===4?'回開頭 ↺':'下一步 →';render()}
+ $('seek').max=duration[scene];$('next').textContent=scene===3?'回開頭 ↺':'下一步 →';render()}
 names.forEach((name,i)=>{let b=document.createElement('button');b.textContent='0'+(i+1)+'　'+name;b.onclick=()=>go(i);document.querySelector('nav').append(b)})
 $('play').onclick=()=>{if(t>=duration[scene])t=0;playing=!playing;render()}
 $('law').onclick=()=>{formula=!formula;playing=false;$('law').textContent=formula?'回到振子':'看普朗克公式';render()}
 $('prev').onclick=()=>go(scene-1);$('next').onclick=()=>go(scene+1);$('reset').onclick=()=>go(scene)
+$('cue').onchange=e=>{t=+e.target.value;playing=true;render();e.target.blur()}
 $('seek').oninput=e=>{playing=false;t=+e.target.value;render()}
 $('temp').oninput=e=>{playing=false;T=+e.target.value;t=(T-3000)/250;render()}
 $('pin').onclick=()=>{playing=false;if(!pins.includes(T))pins=[...pins.slice(-4),T];render()}
 $('clear').onclick=()=>{pins=[];render()}
 $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
-onkeydown=e=>{if(e.target.tagName==='INPUT'&&e.key.startsWith('Arrow'))return
+onkeydown=e=>{if(e.target.tagName==='SELECT')return;if(e.target.tagName==='INPUT'&&e.key.startsWith('Arrow'))return
  if(e.code==='Space'){e.preventDefault();$('play').click()}
  if(e.key==='ArrowRight')go(scene+1);if(e.key==='ArrowLeft')go(scene-1)}
 function tick(now){let dt=Math.max(0,Math.min(.08,(now-last)/1000));last=now
- if(playing){t=Math.min(duration[scene],t+dt);if(scene===4)T=3000+50*Math.round(t*5)
+ if(playing){t=Math.min(duration[scene],t+dt);if(scene===3)T=3000+50*Math.round(t*5)
  if(t>=duration[scene])playing=false;render()}requestAnimationFrame(tick)}
-go(1);requestAnimationFrame(tick)
+go(0);requestAnimationFrame(tick)
 </script></html>
