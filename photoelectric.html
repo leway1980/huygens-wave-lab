@@ -1,0 +1,366 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>光電效應實驗室</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;padding:16px 2.5%;max-width:1470px;background:#edf2f6;color:#142b45;font:16px/1.5 "Microsoft JhengHei",sans-serif;font-variant-numeric:tabular-nums}
+header,section,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}header{margin-bottom:14px}h1{font-size:26px;margin:0}h1:before{content:"";display:inline-block;width:8px;height:23px;background:#008577;margin-right:12px;border-radius:3px;vertical-align:-2px}
+button,select{font:inherit;font-weight:bold;cursor:pointer;background:white;color:inherit;border:1px solid #c4d1de;border-radius:9px;padding:7px 12px}button:hover{background:#e1f3f2}button.on,.primary{background:#006f68;color:white;border-color:#006f68}.primary:hover{background:#005953}button:disabled{opacity:.48;cursor:default}
+main{display:grid;grid-template-columns:1.16fr 1fr;gap:16px;align-items:start}article{background:white;border-radius:18px;box-shadow:0 3px 12px #152d4810;overflow:hidden;min-width:0}
+.dark{background:radial-gradient(ellipse at 40% 45%,#183857,#0b1c32);color:white;padding:12px 16px 0}.dark button{background:#203c57;border-color:#47617a;color:white;font-size:14px}.dark strong{font: bold 24px Arial;color:#62f2d4}
+svg{display:block;width:100%;font-family:inherit}svg text{fill:currentColor}#tube{font-size:19px}.panel{padding:16px 20px}b{font-weight:700}output{font:bold 19px Arial;color:#006e68}small,summary{font-size:14px;color:#536982}input{display:block;width:100%;margin:12px 0;accent-color:#007b71;cursor:pointer;height:18px}
+#freq{appearance:none;background:linear-gradient(90deg,#512e36,#df3636 14%,#ffbb21 24%,#44b96b 33%,#387cf2 46%,#793cd4 55%,#423859 60%,#302946);height:10px;border-radius:8px}
+#freq::-webkit-slider-thumb{appearance:none;background:white;border:3px solid #16334a;width:19px;height:23px;border-radius:6px}
+section{margin-top:12px}#colors button{flex:1;padding:4px 0;font-size:14px;border-top:4px solid var(--c)}.formula{font: bold 26px Georgia,serif;text-align:center;margin:9px 0}.bar{display:flex;background:#e2e9f1;border-radius:7px;overflow:hidden;height:16px;margin:10px 0}.bar i{background:#405e90}.bar i+i{background:#ef982f}
+#status{padding:9px 12px;margin:14px 0;background:#e6f6f2;color:#00665d;font-weight:bold;border-radius:8px}nav button{flex:1;padding:8px 1px}#graph{margin:6px auto;max-height:345px;color:#28455f;font-size:16px}#guide{margin:6px 0;color:#314f6b}details{margin:14px 0}summary{cursor:pointer}#records{overflow:auto;white-space:nowrap;margin:10px 0}#records button{font-size:14px;margin-right:5px}#fit{font-weight:bold;color:#00665d}.tight{flex-wrap:wrap}.tight button{font-size:14px;padding:6px 9px}
+@media(max-width:930px){main{grid-template-columns:1fr}body{max-width:750px}}@media(max-width:540px){body{padding:8px;font-size:14px}.panel,.dark{padding:10px}.dark{padding-bottom:0}button,select{padding:6px;font-size:14px}h1{font-size:20px}output{font-size:16px}.formula{font-size:21px}small{font-size:12px}#tube{font-size:21px}#graph{font-size:18px}}
+
+#readout{background:#fff3db;color:#834207;font-weight:bold;padding:7px 10px;margin-top:8px;border-radius:8px}
+#records{white-space:normal}#records table{border-collapse:collapse;width:100%;text-align:center}
+#records td,#records th{padding:4px;border-bottom:1px solid #dce5ed}
+#records th{font-size:14px;background:#eff4fa}#records button{padding:3px 9px;margin:0}
+[data-pick]{cursor:pointer}
+#records .selected,#records tr[data-pick]:hover{background:#fff3db}
+#graph [data-pick]:hover circle,#graph [data-pick]:focus circle{stroke:#142b45}
+#fit{margin-top:6px}
+article:has(#experiment:not([hidden])) #graph{max-height:290px}
+@media(max-width:520px){#experiment button{font-size:13px;padding:6px 4px}#experiment .row{gap:3px}}
+#bias{touch-action:none;margin-bottom:4px}
+#snap{display:block;min-height:24px;color:#48637c;font-size:14px}
+#snap.active{color:#006960;font-weight:bold}
+.bar i{transition:width .12s linear}
+#bias.locked{accent-color:#cc7200}
+#tube{--left:#111317;--right:#ee3832}
+#tube.reverse{--left:#ee3832;--right:#111317}
+@media(min-width:931px) and (max-height:900px){
+ body{padding:6px 1.4%}header{margin-bottom:6px}h1{font-size:21px}
+ .panel{padding:9px 15px}section{margin-top:6px}input{margin:6px 0}
+ #tube{height:clamp(260px,calc(100vh - 430px),454px)}
+ #status{margin:6px 0}.formula{margin:3px 0}
+}
+</style>
+<header><h1>光電效應實驗室</h1><div><button id="reset">重設裝置</button> <button id="full">全螢幕</button></div></header>
+<main><article><div class="dark"><div class="row"><b>光電流　<strong id="meter"></strong></b><button id="pause">Ⅱ 暫停動畫</button></div>
+<svg id="tube" viewBox="0 -64 640 473">
+<defs><linearGradient id="glass" x2="0" y2="1"><stop stop-color="#80d7ff" stop-opacity=".22"/><stop offset=".4" stop-color="#3983bc" stop-opacity=".04"/><stop offset="1" stop-color="#7bd7ff" stop-opacity=".15"/></linearGradient>
+<linearGradient id="metal"><stop stop-color="#849bb6"/><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#89a6c1"/></linearGradient><linearGradient id="case" x2="0" y2="1"><stop stop-color="#faf9ed"/><stop offset=".55" stop-color="#dddcd1"/><stop offset="1" stop-color="#aaaead"/></linearGradient>
+<linearGradient id="steel" x2="0" y2="1"><stop stop-color="#47586a"/><stop offset=".15" stop-color="#8899a6"/><stop offset=".44" stop-color="#354354"/><stop offset="1" stop-color="#111c28"/></linearGradient>
+<radialGradient id="hot"><stop stop-color="#fffcd1"/><stop offset=".37" stop-color="#ffb52a" stop-opacity=".86"/><stop offset="1" stop-color="#ff6520" stop-opacity="0"/></radialGradient>
+<radialGradient id="uv"><stop stop-color="white"/><stop offset=".25" stop-color="#d3b4ff"/><stop offset="1" stop-color="#763cff" stop-opacity="0"/></radialGradient>
+<g id="jack"><circle r="10" fill="#26323d"/><circle r="8" fill="currentColor" stroke="#ffffff85"/><circle r="4" fill="#0b1621"/></g>
+<g id="box"><rect x="-5" y="1" width="240" height="121" rx="11" fill="#08121f"/><rect width="230" height="116" rx="8" fill="url(#case)" stroke="#667282" stroke-width="2"/><path d="M9 4H221" stroke="white" stroke-width="2"/><path d="M14 117h28m146 0h28" stroke="#252d35" stroke-width="8"/></g>
+<g id="clip" stroke-linejoin="round">
+ <path d="M-4-6L20-8 41 0 21 8-4 6 -1 3 3 5 7 3 11 5 15 3 21 0 15-3 11-5 7-3 3-5-1-3Z" fill="url(#case)" stroke="#708295"/>
+ <path d="M15-6L26-9 53-12 56-4 27 1Z" fill="currentColor" stroke="#98a5b1"/>
+ <path d="M15 6L27-2 64-7Q70-6 70 0T64 7L35 10 26 9Z" fill="currentColor" stroke="#98a5b1"/>
+ <path d="M33 1L63-3M32-7L50-9" stroke="white" stroke-opacity=".36" stroke-width="2" stroke-linecap="round"/>
+ <path d="M48 0v7m5-8v7m5-8v7" stroke="#0006" stroke-width="2"/>
+ <circle cx="25" r="5" fill="url(#metal)" stroke="#344452"/><circle cx="25" r="2" fill="#475464"/>
+</g>
+<path id="leadA" d="M27 229C6 267 18 410 89 360"/>
+<path id="leadB" d="M268 360C268 413 372 413 372 362"/>
+<path id="leadC" d="M553 362C620 413 636 268 613 229"/>
+</defs>
+<g fill="none" stroke="#a7c6dc" stroke-width="3">
+<rect x="70" y="85" width="500" height="161" rx="70" fill="url(#glass)" stroke="#83bddd" stroke-width="2"/>
+<path d="M235 94H488" opacity=".5"/><path d="M110 168H48M530 168H592" stroke="#bacdda" stroke-width="7"/>
+</g>
+<g text-anchor="middle"><text x="105" y="68">發射極</text><text x="523" y="68">集電極</text>
+<text x="321" y="233" id="motion" style="fill:#ffd088"/>
+<text x="469" y="-7" id="lampName"/><text x="469" y="22" id="lightName"/>
+</g>
+<g fill="url(#metal)" stroke="#e4f9ff"><rect x="110" y="106" width="20" height="120" rx="8"/><rect x="510" y="106" width="20" height="120" rx="8"/></g>
+<g id="lamp" transform="translate(221 64) rotate(-36)">
+<rect x="118" y="-21" width="31" height="42" rx="4" fill="url(#steel)"/>
+<path d="M147 0q18 0 38-22" stroke="#74879a" fill="none" stroke-width="7"/>
+<rect x="23" y="-38" width="111" height="76" rx="9" fill="url(#steel)" stroke="#8ba1b2"/>
+<rect x="32" y="-28" width="90" height="56" rx="7" fill="#101a27" stroke="#b0bbc1" stroke-width="2"/>
+<path d="M40-33h12m5 0h12m5 0h12m5 0h12m-63 66h12m5 0h12m5 0h12m5 0h12" stroke="#09182a" stroke-width="4"/>
+<path d="M48-24Q145 0 48 24Q174 0 48-24" fill="#bfcad2"/>
+<rect x="43" y="-16" width="63" height="32" rx="15" fill="url(#glass)" stroke="#d5e7f4"/>
+<rect x="99" y="-11" width="18" height="22" rx="2" fill="url(#case)"/>
+<path d="M101-6H52v6m49 6H92v-6" fill="none" stroke="#b0af9e" stroke-width="2"/>
+<ellipse id="glow" cx="72" rx="45" ry="31" fill="url(#hot)" opacity="0"/>
+<path id="coil" d="M52 0l2-7 4 14 4-14 4 14 4-14 4 14 4-14 4 14 4-14 4 14 2-7" fill="none" stroke="#958370" stroke-linejoin="round" stroke-width="2.7"/>
+<path id="arc" d="M52 0Q64-4 73 0T92 0" fill="none" stroke="#f4eaff" stroke-width="4" opacity="0"/>
+<path d="M51-10Q56-14 78-12" stroke="white" opacity=".7" fill="none" stroke-width="2"/>
+<rect x="2" y="-25" width="27" height="50" rx="4" fill="url(#steel)" stroke="#9daabb"/>
+<path d="M11-24V24M17-24V24M23-24V24" stroke="#071528" stroke-width="3"/>
+<ellipse id="lens" rx="6" ry="23" stroke="#dfedf5" stroke-width="2"/>
+</g>
+<g id="rays"/><g id="electrons"/>
+<g transform="translate(63 264)" style="color:#203446">
+<use href="#box"/>
+<text x="15" y="23" font-size="16" font-weight="bold">直流電源供應器</text>
+<rect x="13" y="31" width="133" height="42" rx="5" fill="#414d54"/>
+<rect x="17" y="35" width="125" height="34" rx="3" fill="#092124"/>
+<text id="volt" x="135" y="60" text-anchor="end" style="fill:#8affdf;font:bold 24px Consolas,monospace"/>
+<circle cx="186" cy="50" r="30" fill="#7b8181" stroke="#fdfff9" stroke-width="2"/>
+<circle cx="186" cy="50" r="26" fill="url(#steel)" stroke="#263341" stroke-width="3" stroke-dasharray="3 2"/>
+<circle cx="186" cy="50" r="19" fill="#26343e" stroke="#8897a2"/>
+<path id="knob" d="M186 28V44" stroke="#fff7d5" stroke-width="4" stroke-linecap="round"/>
+<text x="148" y="80">−</text><text x="211" y="80">+</text>
+<rect x="87" y="84" width="37" height="20" rx="3" fill="#26343e"/><rect x="91" y="87" width="14" height="14" rx="2" fill="#21b37d"/><path d="M98 90v7" stroke="white" stroke-width="2"/>
+<text id="pol1" x="44" y="103" style="fill:#172434;font-weight:bold"/><text id="pol2" x="178" y="103" style="fill:#172434;font-weight:bold"/>
+<use href="#jack" x="26" y="96" style="color:var(--left)"/><use href="#jack" x="205" y="96" style="color:var(--right)"/>
+</g>
+<g transform="translate(347 264)" style="color:#1b2b38">
+<use href="#box"/>
+<rect x="9" y="8" width="212" height="79" rx="6" fill="#fffef2" stroke="#303f4b" stroke-width="5"/>
+
+<g id="ticks"/>
+<text x="115" y="67" text-anchor="middle" style="font:bold 16px Georgia">μA</text>
+<path id="needle" d="M115 81V22" stroke="#cb3324" stroke-width="1.9" stroke-linecap="round"/>
+<circle cx="115" cy="80" r="7" fill="#25394b"/>
+<text x="115" y="108" font-size="16" font-weight="bold" text-anchor="middle">微安培計</text>
+<use href="#jack" x="25" y="98" style="color:var(--right)"/><use href="#jack" x="206" y="98" style="color:var(--right)"/>
+</g>
+<g fill="none" stroke-linecap="round">
+ <g stroke="#9eafbd" stroke-width="8"><use href="#leadA"/><use href="#leadB"/><use href="#leadC"/></g>
+ <g stroke-width="6"><use href="#leadA" stroke="var(--left)"/><use href="#leadB" stroke="var(--right)"/><use href="#leadC" stroke="var(--right)"/></g>
+</g>
+<g fill="url(#metal)" stroke="#65778b"><circle cx="55" cy="168" r="6"/><circle cx="585" cy="168" r="6"/></g>
+<use href="#clip" transform="translate(55 168) rotate(115)" style="color:var(--left)"/>
+<use href="#clip" transform="translate(585 168) rotate(65)" style="color:var(--right)"/>
+<g text-anchor="middle" style="font:bold 25px Arial"><text x="54" y="150" id="leftSign"/><text x="586" y="150" id="rightSign"/></g>
+</svg></div>
+<div class="panel">
+<div class="row"><b>金屬逸出功 W</b><select id="metalChoice"><option value="2">教材金屬　2.00 eV</option><option value="2.28">鈉　2.28 eV</option><option value="3.68">鎂　3.68 eV</option><option value="4.31">鋅　4.31 eV</option><option value="4.7">銅　4.70 eV</option></select></div>
+<section><label for="freq"><b>頻率 f</b>　<small id="wave"></small></label><output id="fout"></output></section>
+<input type="range" min="3" max="13" step=".01" value="7.5" id="freq">
+<div class="row" id="colors"></div>
+<section><label for="power"><b>光強度</b>　<small>相對功率</small></label><output id="pout"></output></section><input type="range" min="0" max="100" value="60" id="power">
+<section><label for="bias"><b>集電極電壓 V</b>　<small>相對發射極</small></label><output id="vout"></output></section><input type="range" min="-3.5" max="2" step=".001" value="0" id="bias"><div id="snap" role="status"></div>
+<div class="row tight"><button id="less">−0.01 V</button><button id="zero">歸零</button><button id="more">＋0.01 V</button><button id="stop" class="primary">找遏止電壓並記錄</button></div></div></article>
+<article class="panel"><div class="row"><b>一顆光子的能量</b><small id="threshold"></small></div>
+<div class="formula">hf = W + K<sub>max</sub></div>
+<div class="row"><b id="hf"></b><b id="work" style="color:#405e90"></b><b id="ke" style="color:#af5700"></b></div>
+<div class="bar"><i id="cost"></i><i id="kin"></i></div>
+<div id="status"></div>
+<nav><button>光子說</button><button>光電方程式</button><button>密立坎實驗</button><button>電流–電壓</button></nav>
+<div id="guide"></div>
+<div id="experiment" hidden><div class="row tight"><button id="series" class="primary">示範量測 5 點</button><button id="save">量測並記錄 1 點</button><button id="clear">清除本材料</button></div>
+<div id="readout" aria-live="polite"></div></div>
+<svg id="graph" viewBox="0 0 530 320"></svg>
+<div id="result"></div>
+<div id="log" hidden><div id="fit"></div><div id="records"></div></div>
+</article></main>
+<details><summary>模型假設與讀圖方式</summary>
+紅線接電源正端，黑線接負端。反向時以換接線色示意，零電壓時不標極性。鎢絲在光源內受熱，經選光後照射發射極。紫外光改用放電燈。燈絲亮度、升溫時間與表針阻尼為示意，數值顯示穩態結果。單色光、單光子吸收，忽略接觸電位、暗電流與空間電荷。逸出功為教學近似值。固定頻率時，光子數率與光強度成正比。假設高於門檻時量子效率固定，飽和電流 ∝ 光強度 / f。電子沿電場軸的初動能均勻分布於 0 至 Kₘₐₓ，故反向區採直線近似。粒子數與時間經縮放，紅外與紫外以假色表示。電流取大小，低於 0.001 μA 的非零讀值另標示。遏止電壓 Vₛ 取正值，按鈕找出電流剛歸零的電壓（解析度 0.001 V）。各材料分開記錄，重新載入即清空。模擬由光電方程式生成，可重現密立坎的分析方法，無法獨立證明輸入的常數。</details>
+<script>
+const $=id=>document.getElementById(id), put=(id,v)=>$(id).textContent=v,H=.4135667696, e=1.602176634, fix=(v,n=2)=>v.toFixed(n), tabs=[...document.querySelectorAll('nav button')];
+let f,P,V,W,K,S,I,F,col,mode=0,t=0,paused=false,data={},run=0;
+const presets=[[3.5,'紅外','#884047'],[4.29,'紅','#e64c48'],[4.84,'橙','#fa8523'],[5.45,'綠','#1bb578'],[6.5,'藍','#3885ee'],[7.5,'紫','#905bec'],[12,'紫外','#68498f']];
+for(let [x,l,c] of presets){let a=document.createElement('button');a.style.setProperty('--c',c);a.textContent=l;a.onclick=()=>change('freq',x);$('colors').append(a)}
+function change(id,val){run++;$(id).value=val;update()}
+function update(){
+ f=+$('freq').value;P=+$('power').value;V=+$('bias').value;W=+$('metalChoice').value;F=W/H;K=H*f-W;S=K>0?P*.45/f:0;I=S*Math.min(1,Math.max(0,1+V/(K||1)));
+ let nm=2997.92458/f,idx=nm>780?0:nm>625?1:nm>565?2:nm>495?3:nm>445?4:nm>380?5:6;
+ col=['#ff9991','#ff6559','#ffad43','#55efac','#69bdff','#c498ff','#e6acff'][idx];
+ put('lampName',idx===6?'紫外放電燈':'鎢絲燈＋選光片');
+ $('knob').setAttribute('transform','rotate('+(-140+280*(V+3.5)/5.5)+' 186 50)');
+ put('lightName',P?presets[idx][1]+'光　'+Math.round(nm)+' nm':'光源關閉');$('lightName').style.fill=col;$('lens').setAttribute('fill',P?col:'#506077');
+ $('tube').classList.toggle('reverse',V<0);
+ put('leftSign',V<0?'+':V?'−':'');put('rightSign',V<0?'−':V?'+':'');
+ put('wave',Math.round(nm)+' nm');put('fout',fix(f)+' × 10¹⁴ Hz');put('pout',P+' %');put('vout',fix(V,3)+' V');put('volt',fix(V,3)+' V');put('pol1',V<0?'+':V?'−':'');put('pol2',V<0?'−':V?'+':'');
+ put('meter',(!I?'0.000':I<.001?'< 0.001':fix(I,3))+' μA');
+ put('threshold','底限 f₀ = '+fix(F,3)+' × 10¹⁴ Hz');put('hf',fix(H*f,3)+' eV');put('work','逸出功 '+fix(W));put('ke',K>0?'最大動能 '+fix(K,3):'無光電子');
+ $('cost').style.width=100*Math.min(H*f/W,W/(H*f))+'%';$('kin').style.width=100*Math.max(0,K/(H*f))+'%';
+ put('motion',!P?'光源關閉':K<=0?'無光電子':!I?'電子折返':V<0?'部分電子折返':V>0?'電子加速 →':'光電子 →');
+ document.querySelector('.formula').innerHTML=K>0?'hf = W + K<sub>max</sub>':'hf ≤ W';
+ put('status',!P?'光源關閉，沒有光子入射。':K<=0?'hf ≤ W　增加光強度也無法產生光電流。':!I?'仍有電子逸出，反向電壓使電流歸零。':mode===0?'固定頻率，光越強，逸出的電子越多。':'最大初動能只取決於頻率與逸出功。');
+ $('stop').disabled=!S;snapHint();draw()
+}
+let warmth=0,deflection=0,uvLamp=false;
+for(let i=0;i<=50;i++){
+ const ang=(i-25)*.048,x=Math.sin(ang),y=Math.cos(ang),major=i%10===0;
+ const mark=r=>' '+(115+98*x*r)+' '+(81-64*y*r);
+ $('ticks').insertAdjacentHTML('beforeend','<path d="M'+mark(1)+'L'+mark(major?.86:.94)+'" stroke="#192a35" stroke-width="'+(major?2:1)+'"/>'+(major?'<text x="'+(115+76*x)+'" y="'+(86-47*y)+'" font-size="15" text-anchor="middle">'+i/5+'</text>':''))
+}
+function instruments(dt){
+ const uv=2997.92458/f<=380;
+ if(uv!==uvLamp){uvLamp=uv;warmth=0}
+ const target=P? .3+.7*Math.sqrt(P/100):0;
+ warmth+=(target-warmth)*(1-Math.exp(-dt/(uv?.08:target>warmth?.28:.43)));
+ deflection+=(I-deflection)*(1-Math.exp(-dt/.105));
+ const angle=(Math.min(10,deflection)-5)*.24;
+ $('needle').setAttribute('d','M115 81L'+(115+98*Math.sin(angle))+' '+(81-64*Math.cos(angle)));
+ $('glow').setAttribute('fill',uv?'url(#uv)':'url(#hot)');
+ $('glow').setAttribute('opacity',warmth);
+ $('coil').style.opacity=uv?0:1;
+ $('coil').style.stroke='rgb('+Math.min(255,112+warmth*350)+','+(82+warmth*warmth*176)+','+(62+warmth**4*165)+')';
+ $('arc').style.opacity=uv?warmth:0;
+}
+// Retain each particle and its phase across slider changes.
+let active=[],phase=0,serial=0;
+function spawn(){
+ const n=++serial,y=122+n*37%87;
+ const node=document.createElementNS('http://www.w3.org/2000/svg','path');
+ let d='';
+ for(let k=-12;k<=12;k++)d+=(d?'L':'M')+k*1.3+' '+4*Math.sin(k*f*.12);
+ node.setAttribute('d',d);node.setAttribute('stroke',col);
+ node.setAttribute('fill','none');node.setAttribute('stroke-width',3);
+ $('rays').append(node);
+ active.push({node,y,n,age:0,angle:Math.atan2(y-64,-91)*57.296})
+}
+function particles(dt){
+ phase+=dt*P*.52/f;
+ while(phase>=1){spawn();phase--}
+ for(let i=active.length-1;i>=0;i--){
+  let a=active[i];
+  if(a.x===undefined){
+   a.age+=dt;
+   let r=a.age/.72;
+   if(r<1){
+    a.node.setAttribute('transform','translate('+(221-91*r)+' '+(64+(a.y-64)*r)+') rotate('+a.angle+')');
+    continue
+   }
+   a.node.remove();
+   if(!S){active.splice(i,1);continue}
+   a.x=0;a.v=Math.sqrt(K*((a.n*17%31)+.5)/31);
+   a.speed=Math.max(1,.5/Math.sqrt(K));
+   a.node=document.createElementNS('http://www.w3.org/2000/svg','g');
+   a.node.innerHTML='<path stroke="#ffb449" stroke-width="2"/><circle r="7" fill="#ffcb66"/><path stroke="#643910" stroke-width="2" d="M-4 0h8"/>';
+   $('electrons').append(a.node)
+  }
+  // Integrate acceleration over this frame only, including after a voltage change.
+  let q=dt*Math.min(a.speed,Math.max(1,.5/Math.sqrt(Math.abs(V))));
+  a.x+=a.v*q+V*q*q/4;a.v+=V*q/2;
+  if(a.x<0||a.x>=1){a.node.remove();active.splice(i,1);continue}
+  a.node.setAttribute('transform','translate('+(130+380*a.x)+' '+a.y+')');
+  a.node.firstChild.setAttribute('d','M0 0h'+Math.max(-28,Math.min(28,-20*a.v)))
+ }
+}
+let selected={};
+function cutoff(){return Math.ceil(K*1000)/1000}
+function draw(){
+ let points=data[W]??=[],m=mode, xmax=[100,13,13,2][m],xmin=m===3?-4:m?3:0,ymax=[Math.max(4,Math.ceil(45/f/4)*4),4,4,Math.max(4,Math.ceil(S/4)*4)][m],X=x=>57+449*(x-xmin)/(xmax-xmin),Y=y=>266-220*y/ymax,s='',teal='#00837a',gold='#d97706';
+ function line(x,y,a,b,c='#dce5ed',w=1,d=''){s+='<line x1="'+x+'" y1="'+y+'" x2="'+a+'" y2="'+b+'" stroke="'+c+'" stroke-width="'+w+'" stroke-dasharray="'+d+'"/>'}
+ function label(x,y,l,anchor='middle'){s+='<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'">'+l+'</text>'}
+ function dot(x,y,c=gold){s+='<circle cx="'+X(x)+'" cy="'+Y(y)+'" r="7" fill="'+c+'" stroke="white" stroke-width="2"/>'}
+ label(8,23,['光電流 I（μA）','最大初動能 Kₘₐₓ（eV）','遏止電壓 Vₛ（V）','光電流 I（μA）'][m],'start');
+ label(520,315,m===3?'集電極電壓 V（V）':m?'頻率 f（10¹⁴ Hz）':'光強度（%）','end');
+ for(let i=0;i<=4;i++){let y=i*ymax/4;line(57,Y(y),506,Y(y));label(42,Y(y)+6,y,'end')}
+ for(let i=0;i<=(m===3?6:5);i++){let x=xmin+i*(xmax-xmin)/(m===3?6:5);line(X(x),46,X(x),266);label(X(x),287,x)}
+ line(57,46,57,266,'#677e94',2);line(57,266,506,266,'#677e94',2);
+ $('log').hidden=$('experiment').hidden=m!==2;
+ put('guide',['拖動光強度，觀察電流與最大初動能。','換光色，再換金屬。哪個量決定起點？','按「示範量測 5 點」，或選光色後逐點量測。','往左調低電壓，觀察光電子折返與電流下降。'][m]);
+ if(m===3){
+ line(X(0),46,X(0),266,'#879ab2',2);
+ let knee=S?-K:0;
+ line(57,266,X(knee),266,teal,4);line(X(knee),266,X(0),Y(S),teal,4);line(X(0),Y(S),506,Y(S),teal,4);
+ if(S){line(X(knee),70,X(knee),266,gold,2,'5 5');label(X(knee),35,'−Vₛ = '+fix(knee,3)+' V')}
+ dot(V,I);put('result',S?'飽和電流 '+fix(S,3)+' μA　｜　反向區為線性近似。':'沒有光電子，無法量測遏止電壓。')
+ }else if(!m){
+ line(57,266,506,Y(K>0?45/f*Math.min(1,Math.max(0,1+V/K)):0),teal,4);dot(P,I);
+ put('result',K<=0?'低於或等於門檻，光電流為零。':V<=-K?'反向電壓已使電流歸零，試按「歸零」。':'固定頻率與電壓，光強度加倍，光電流加倍。')
+ }else if(m===1){
+ line(X(F),46,X(F),266,'#879ab2',2,'5 5');label(X(F),35,'f₀');line(X(F),266,506,Y(H*13-W),teal,4);
+ if(K>0&&P)dot(f,K);else line(X(f),60,X(f),266,gold,2,'4 4');
+ put('result','Kₘₐₓ = hf − W　　 f₀ = W / h')
+ }else{
+ let ok=S&&Math.abs(V+cutoff())<.00001;
+ $('save').disabled=!S;$('series').disabled=!P;$('clear').disabled=!points.length;
+ let index=points.findIndex(([x])=>x===selected[W]);
+ if(index<0)index=points.length-1;
+ let row=points[index];
+ put('readout',row?'共 '+points.length+' 點　選取 #'+(index+1)+'　f = '+fix(row[0])+' × 10¹⁴ Hz　Vₛ = '+fix(row[1],3)+' V':!P?'請先調高光強度。':!S?'尚無數據。請改用高於底限頻率的光，或按示範。':'尚無數據。按上方量測按鈕，數據點會出現在圖上。');
+ put('result',!S?'目前無光電子，無法測量此頻率。':ok?'eVₛ = Kₘₐₓ　目前 Vₛ = '+fix(-V,3)+' V':points.length?'點選圖上的圓點或下表，查看該次量測值。':'量測時會自動調整電壓，找出光電流剛好歸零的位置。');
+ $('records').innerHTML=points.length?'<table><thead><tr><th>點</th><th>f（10¹⁴ Hz）</th><th>Vₛ（V）</th><th>移除</th></tr></thead><tbody>'+points.map(([x,y],i)=>'<tr data-pick="'+i+'" class="'+(i===index?'selected':'')+'"><td><button>#'+(i+1)+'</button></td><td>'+fix(x)+'</td><td>'+fix(y,3)+'</td><td><button aria-label="移除第'+(i+1)+'點" data-remove="'+i+'">×</button></td></tr>').join('')+'</tbody></table>':'';
+ put('fit','Vₛ = (h/e) f − W/e　｜　'+points.length+' 點，至少需 2 點');
+ if(points.length>=2){
+ let mean=g=>points.reduce((a,[x,y])=>a+g(x,y),0)/points.length,x0=mean(x=>x),y0=mean((x,y)=>y),a=mean((x,y)=>(x-x0)*(y-y0))/mean(x=>(x-x0)**2),b=y0-a*x0;
+ if(a>0){let l=Math.max(3,-b/a),r=Math.min(13,(4-b)/a);line(X(l),Y(a*l+b),X(r),Y(a*r+b),teal,4)}
+ $('fit').innerHTML='斜率 h/e ≈ '+fix(a*10,4)+' × 10⁻¹⁵ V·s<br>h ≈ '+fix(a*10*e,3)+' × 10⁻³⁴ J·s　 W ≈ '+fix(-b,3)+' eV'
+ }
+ points.forEach(([x,y],i)=>{
+ let desc='第 '+(i+1)+' 點，'+fix(x)+' × 10¹⁴ Hz，'+fix(y,3)+' V';
+ s+='<g data-pick="'+i+'" tabindex="0" role="button" aria-label="'+desc+'"><title>'+desc+'</title><circle cx="'+X(x)+'" cy="'+Y(y)+'" r="12" fill="'+(i===index?gold:teal)+'" stroke="white" stroke-width="2"/><text x="'+X(x)+'" y="'+(Y(y)+5)+'" text-anchor="middle" style="fill:white;font:bold 14px Arial">'+(i+1)+'</text></g>'
+ })
+ }
+ $('graph').innerHTML=s
+}
+function pick(event){
+ let target=event.target.closest('[data-pick]');if(!target||mode!==2)return;
+ run++;let i=+target.dataset.pick;
+ if(event.target.closest('[data-remove]'))data[W].splice(i,1);
+ else selected[W]=data[W][i][0];snapHint();
+ draw()
+}
+$('records').onclick=$('graph').onclick=pick;
+$('graph').onkeydown=event=>{if(['Enter',' '].includes(event.key)){event.preventDefault();pick(event)}};
+function record(){if(!S||Math.abs(V+cutoff())>.00001)return;selected[W]=f;let d=data[W]??=[];if(!d.some(p=>p[0]===f))d.push([f,-V]);d.sort((a,b)=>a[0]-b[0]);snapHint();draw()}
+function tab(i){mode=i;tabs.forEach((a,j)=>a.classList.toggle('on',i===j));update()}
+tabs.forEach((a,i)=>a.onclick=()=>{run++;tab(i)});
+const bias=$('bias');
+let drag=null,latched=false;
+function snapHint(){
+ const at=S&&Math.abs(V+cutoff())<.00001;
+ const saved=at&&data[W]?.some(([x])=>x===f);
+ bias.classList.toggle('locked',!!at);
+ $('snap').classList.toggle('active',!!at);
+ put('snap',!S?'無光電流，無法量測截止電壓。':latched?'已停在截止點，放開滑桿即記錄。':saved?'已記錄 Vₛ = '+fix(-V,3)+' V　｜　密立坎實驗共 '+data[W].length+' 點':'拖到截止點會自動停住，放開即記錄。')
+}
+for(let a of document.querySelectorAll('input:not(#bias),select'))a.oninput=()=>{drag=null;latched=false;run++;update()};
+bias.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary)return;
+ const rect=bias.getBoundingClientRect(),thumb=rect.left+8+(V+3.5)/5.5*(rect.width-16);
+ run++;drag={id:e.pointerId,first:Math.abs(e.clientX-thumb)>12,free:Math.abs(V+cutoff())<.00001};latched=false
+});
+bias.oninput=()=>{
+ run++;
+ const next=+bias.value,target=-cutoff();
+ const near=next<0&&Math.abs(next-target)<=.035;
+ const crossed=drag&&!drag.first&&(next-target)*(V-target)<=0;
+ if(S&&!drag?.free&&(latched||near||crossed)){
+  bias.value=target;if(latched&&V===target)return;latched=true
+ }
+ if(drag)drag.first=false;
+ update()
+};
+function finishDrag(cancel=false){
+ const save=latched&&!cancel;
+ drag=null;latched=false;
+ if(save)record();
+ snapHint()
+}
+window.addEventListener('pointerup',e=>{if(drag?.id===e.pointerId)finishDrag()});
+window.addEventListener('pointercancel',e=>{if(drag?.id===e.pointerId)finishDrag(true)});
+window.addEventListener('blur',()=>finishDrag(true));
+bias.onchange=()=>{if(!drag&&latched)finishDrag()};
+bias.onkeydown=()=>{if(!drag)drag={id:'key',first:false,free:Math.abs(V+cutoff())<.00001}};
+bias.onkeyup=()=>{if(drag?.id==='key')finishDrag()};
+bias.onblur=()=>{if(drag?.id==='key')finishDrag()};
+$('zero').onclick=()=>change('bias',0);$('less').onclick=()=>change('bias',V-.01);$('more').onclick=()=>change('bias',V+.01);
+$('stop').onclick=$('save').onclick=async()=>{
+ if(!S)return;
+ const id=++run;await sweep(id,420);if(id!==run)return;tab(2);record();
+ if(innerWidth<=930)$('experiment').scrollIntoView({block:'start'})
+};
+$('clear').onclick=()=>{run++;data[W]=[];snapHint();draw()};
+$('series').onclick=async()=>{let id=++run,start=Math.ceil(F*10+1)/10;
+ for(let j=0;j<5;j++){
+ if(id!==run)return;
+ $('freq').value=start+(13-start)*j/4;$('bias').value=0;update();
+ await sweep(id,800);if(id!==run)return;record()
+ }};
+$('pause').onclick=()=>{paused=!paused;put('pause',paused?'▶ 繼續動畫':'Ⅱ 暫停動畫')};
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();
+$('reset').onclick=()=>{run++;$('metalChoice').selectedIndex=0;document.querySelectorAll('input').forEach(a=>a.value=a.defaultValue);if(paused)$('pause').click();tab(0)};
+async function sweep(id,ms){
+ const start=performance.now(),from=V,target=-cutoff();
+ let r=0;
+ while(r<1){
+  const now=await new Promise(requestAnimationFrame);
+  if(id!==run)return;
+  r=Math.max(0,Math.min(1,(now-start)/ms));
+  bias.value=from+(target-from)*r*r*(3-2*r);
+  update()
+ }
+}
+let last=0;
+function frame(now){
+ if(last)instruments(Math.min(.05,(now-last)/1000));
+ if(!paused&&last)particles(Math.min(.04,(now-last)/1000));
+ last=now;requestAnimationFrame(frame)
+}
+tab(0);for(let i=0;i<120;i++)particles(1/60);
+requestAnimationFrame(frame);if(location.hash==='#millikan'){tab(2);$('series').click()}
+</script></html>
