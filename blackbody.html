@@ -14,7 +14,7 @@ canvas{width:100%;display:block}footer{border-top:1px solid #8294A444}input{acce
 <main><header><strong><small>高一物理　06</small>黑體輻射</strong><nav></nav><button id="full">全螢幕 ⛶</button></header>
 <canvas width="1440" height="716" aria-label="空腔、能階與黑體光譜動畫"></canvas>
 <div id="tools"><label for="oven">腔溫</label><input id="oven" type="range" min="3000" max="7000" step="50" value="4000"><output id="kelvin"></output><button id="warm">逐段加熱</button><button id="hold">固定對照</button><button id="light">外來光　開</button><select id="band" aria-label="追蹤波段"><option value="-1">全部波段</option><option value="0">紅外 1200 nm</option><option value="1">紅光 660 nm</option><option value="2">藍光 440 nm</option></select><button id="scale">放大縱軸</button></div>
-<footer><select id="rate" aria-label="取樣速度" style="font:inherit;background:#101823;color:#4DD0C8;border:1px solid #8294A4;border-radius:.4em;padding:.36em"><option value="auto">先慢後快</option><option value="slow">慢看每一份</option><option value="fast">快速累積</option></select><button id="again">重新統計</button><button id="play">Ⅱ 暫停</button><button id="reset">↺ 重播</button>
+<footer><select id="rate" aria-label="取樣速度" style="font:inherit;background:#101823;color:#4DD0C8;border:1px solid #8294A4;border-radius:.4em;padding:.36em"><option value="auto">先慢後快</option><option value="slow">慢看每一份</option><option value="fast">快速累積</option></select><button id="theory">隱藏理論</button><button id="again">重新統計</button><button id="play">Ⅱ 暫停</button><button id="reset">↺ 重播</button>
 <select id="cue" aria-label="跳到指定過程" style="font:inherit;color:#4DD0C8;background:#101823;border:1px solid #8294A4;border-radius:.4em;padding:.42em"><option value="0">小孔熱像</option><option value="3">入射與反射</option><option value="10">振子吸收</option><option value="13">腔內放光</option><option value="19">加熱腔壁</option><option value="25">向外輻射</option></select><section id="timeline"><input type="range" min="0" step=".01" value="0" id="seek" aria-label="播放進度"><output id="clock"></output></section>
 <section id="heat" hidden><label for="temp">溫度</label><input type="range" id="temp" min="3000" max="7000" step="50" value="5000"><output id="read"></output><button id="pin">保留曲線</button><button id="clear">清除對照</button></section>
 <button id="law" hidden>看普朗克公式</button><button id="prev">← 上一步</button><button id="next">下一步 →</button></footer></main>
@@ -207,183 +207,174 @@ function temperature(){
  txt('是 3,000 K 的 '+((T/3000)**4).toFixed(1)+' 倍',1010,538,25,Y)
  caption('升溫後，每個波長都變強，峰值移向短波。','溫度越高，越容易激發需要大份能量的高頻模式。短波端增加的比例更大，峰值因此左移。')
 }
-// Three representative wavelengths. The chart uses Planck's law, not packet counts.
-// All times, spring displacements and packet rates are illustrative, not microscopic trajectories.
-const bands=[{l:1200,c:O,name:'紅外',y:210,ry:210},{l:660,c:R,name:'紅光',y:348,ry:270},{l:440,c:B,name:'藍光',y:486,ry:486}]
-let lamp=true,ramp=false,setPoint=5000,reference=0,focus=-1,zoom=true
-let atoms,packets,cycles,nextInput,inCount,absorbed,incident
 
-// Photon number distribution in x=hν/kT is proportional to x²/(exp(x)-1).
-// Rejection envelope (x²+x)exp(-x) mixes Gamma(3,1) and Gamma(2,1) in a 2:1 ratio.
-function photonWavelength(k){
- for(;;){
- const u=Math.random()*Math.random()*(Math.random()<2/3?Math.random():1)
- if(!u)continue
- const x=-Math.log(u)
- if(Math.random()*(1+x)*(-Math.expm1(-x))<x)return 14387768.77/(x*k)
- }
+// Uniform volume elements in 3-D wave-vector space: ν³ is evenly spaced.
+// Each wall sector has the same frequency bank. No output spectrum is sampled.
+const slots=24, walls=slots-1, modes=98304, fMax=2200e12
+const hSI=6.62607015e-34,kSI=1.380649e-23,cSI=299792458
+const bath=.38, radiate=.036
+const freq=Float64Array.from({length:modes},(_,i)=>fMax*Math.cbrt((i+.5)/modes))
+const q=new Float64Array(modes),heatClock=new Float64Array(modes)
+const bands=[{l:1200,c:O,name:'紅外'},{l:660,c:R,name:'紅光'},{l:440,c:B,name:'藍光'}]
+const cx=346,cy=343,radius=204,step=2*pi/slots
+const point=(angle,r=radius)=>[cx+r*cos(angle),cy+r*sin(angle)]
+let theory=true,lamp=false,ramp=false,setPoint=5000,reference=0,focus=-1,zoom=true
+let detection,flights,age,heatingClock,mode='auto',stamp,sites,credit,order,exposure,nextInput,incident,absorbed,epoch,ledger
+function temperatureRates(){
+ for(let i=0;i<modes;i++)q[i]=Math.exp(-hSI*freq[i]/(kSI*T))
+ // Superpose the independent n=0 thermal excitation clocks. The cumulative
+ // rate is only for heat input. No emitted wavelength is chosen here.
+ let sum=0
+ for(let i=0;i<modes;i++)heatClock[i]=sum+=bath*q[i]
 }
-let detection,flights,credit,age,heatingClock,mode='auto',markedAt,stamp
 function resetSpectrum(){
- detection={n:0,energy:0,tail:0,bins:new Float64Array(36),counts:new Float64Array(36)}
- flights=[];credit=0;age=0;markedAt=-10;stamp=null
+ detection={n:0,energy:0,tail:0,bins:new Float64Array(36),counts:new Float64Array(36),trials:0}
+ stamp=null;exposure=[];epoch=(epoch||0)+1;age=0;credit=0;temperatureRates()
 }
-function launchPhoton(offset){
- let l=photonWavelength(T),c=l<380?V:l<490?B:l<570?G:l<610?Y:l<780?R:O
- let marked=age-markedAt>1.1
- if(marked)markedAt=age
- flights.push({l,c,x:270+24*Math.floor(Math.random()*8),y:Math.random()<.5?171:525,exit:348+32*(Math.random()-.5),progress:-offset/.81,marked,hit:false})
-}
-function hitAperture(p){
- const i=Math.floor(p.l/50),energy=1239.841984/p.l
- detection.n++;detection.energy+=energy
- if(i<36){detection.bins[i]+=energy;detection.counts[i]++}
- else detection.tail++
- if(p.marked||mode==='slow'||!stamp)stamp={l:p.l,e:energy,i,c:p.c,at:age}
-}
-// Energy fraction per μm, normalized to σT⁴ in MW/m², including long-wave samples.
-function observed(){
- const scale=detection.energy?5.670374419e-14*T**4/(.05*detection.energy):0
- return Array.from(detection.bins,e=>e*scale)
-}
-function advanceSpectrum(dt){
- age+=dt
- let rate=mode==='slow'?2:mode==='fast'?1800:age<3?10:age<8?75:300
- credit+=dt*rate
- while(credit>=1){credit--;launchPhoton(Math.max(0,dt-credit/rate))}
- flights=flights.filter(p=>{
- p.progress+=dt/.81
- if(!p.hit&&p.progress>=1){p.hit=true;hitAperture(p)}
- return p.progress<1.27})
-}
-function drawFlights(){
- // The two rows represent the many other modes of the heated wall.
- for(let j=0;j<8;j++)for(let top of [true,false]){
- const x=270+24*j,y=top?146:550,sign=top?1:-1
- const dy=sign*(25+4*sin(6*t+j+(top?0:2)))
- line([[x,y],[x-3,y+dy*.3],[x+3,y+dy*.6],[x,y+dy]],M,1.7)
- dot(x,y+dy,4,M)
- }
- for(let p of flights){
- let x=p.x+(617-p.x)*p.progress,y=p.y+(p.exit-p.y)*p.progress
- if(!p.marked&&mode!=='slow'){
- g.globalAlpha=mode==='fast'?.22:.58;dot(x,y,2.4,p.c);continue}
- g.globalAlpha=1;g.save();g.translate(x,y);g.rotate(Math.atan2(p.exit-p.y,617-p.x))
- let pts=[];for(let j=-25;j<=25;j++)pts.push([j,9*sin(2*pi*j/Math.min(34,Math.max(9,p.l*.025)))*Math.exp(-j*j/400)])
- line(pts,p.c,3);line([[16,-6],[26,0],[16,6]],p.c,3);g.restore()
- if(p.progress<.15)dot(p.x,p.y,7,p.c,16)
- }
- g.globalAlpha=1;line([[617,310],[617,386]],A,2,[4,5])
- if(stamp){
- const i=stamp.i,tag=i<36?i*50+'–'+(i+1)*50+' nm':'≥ 1800 nm'
- txt('出孔示例　'+Math.floor(stamp.l)+' nm　→　'+tag+'　+'+stamp.e.toFixed(2)+' eV',365,577,20,stamp.c,'center',true)
- }else txt('穿過小孔才計入　｜　每份能量 hν = hc / λ',370,577,21,W,'center')
+function change(s,i,delta,reason){
+ let n=s.level[i];s.level[i]=n+delta
+ if(delta>0)s.quanta.push(i)
+ ledger[reason]++
 }
 function restartLab(){
- heatingClock=0;resetSpectrum()
- t=0;T=Math.round(setPoint/50)*50;packets=[];nextInput=.2;inCount=absorbed=incident=0
- atoms=bands.map(()=>[0,1].map(()=>({n:1,until:0,last:'',phase:0})))
- cycles=bands.map((b,j)=>({progress:[.94,.65,.31][j],step:[2,0,1][j]}))
-
+ T=setPoint;t=heatingClock=incident=absorbed=0;nextInput=.6;flights=[];order=0
+ ledger={rise:0,fall:0,emit:0,absorb:0,input:0,escape:0}
+ sites=Array.from({length:walls},(_,j)=>({angle:(j+1)*step,level:new Uint32Array(modes),quanta:[],flash:0,phase:Math.random()*2*pi}))
+ resetSpectrum()
+ // Start from zero. Equilibrate by local heat exchanges, never by drawing a level.
+ for(let pass=0;pass<42;pass++)for(let s of sites)updateSite(s,false)
+ ledger.initial=ledger.rise-ledger.fall;ledger.rise=ledger.fall=0
 }
-function exchange(j,side,change,label){
- const a=atoms[j][side];a.before=a.n;a.n+=change;a.last=label;a.until=t+1.15
+function colour(l){return l<380?V:l<490?B:l<570?G:l<610?Y:l<780?R:O}
+function send(s,i,external=false){
+ const angle=external?(pi*.68+Math.random()*.64*pi):s.angle+step/2+Math.random()*(2*pi-step)
+ const k=Math.round(angle/step)%slots,escapes=k===0
+ const l=cSI*1e9/freq[i],c=colour(l)
+ const [x,y]=external?point(0):point(s.angle,radius-21-5*sin(s.phase))
+ const [u,v]=escapes?point(angle):point(sites[k-1].angle,radius-21)
+ const ray={i,l,c,x,y,u,v,external,escapes,k,epoch,born:t}
+ if(external){
+ ray.x+=.32*(x-u);ray.y+=.32*(y-v);incident++
+ }else{s.flash=t+.14;s.col=c;s.sign='−'}
+ // All flights complete in the same display interval. Only a subset is drawn at high speed.
+ ray.show=external||Math.random()<Math.min(1,10/Math.max(1,flights.length))
+ flights.push(ray)
 }
-function send(j,kind){
- const b=bands[j],L=[202,b.y],Q=[547,b.ry],exit=[617,348]
- let path
- if(kind==='in'){
- // External illumination at the aperture. The outer bands undergo a reflection.
- let wall=j===0?146:550,dy=wall-348,run=415*Math.abs(dy)/(Math.abs(dy)+Math.abs(wall-b.y))
- path=j===1?[[730,348],L]:[[716,348-dy*99/run],exit,[617-run,wall],L]
- incident++
+function updateSite(s,open=true){
+ // Continuous-time thermal birth and death process over one local time unit.
+ // n→n+1 at bath*q*(n+1), n→n-1 at bath*n. The ratio for a reverse pair is q.
+ // Radiation independently removes one quantum at rate radiate*n.
+ const a=s.quanta,base=heatClock[modes-1],gamma=open?radiate:0
+ const per=2*bath+gamma
+ let clock=0
+ while(true){
+ const rate=base+per*a.length
+ clock-=Math.log1p(-Math.random())/rate
+ if(clock>=1)break
+ let r=Math.random()*rate
+ if(r<base){
+ let lo=0,hi=modes-1
+ while(lo<hi){let mid=(lo+hi)>>>1;if(heatClock[mid]>r)hi=mid;else lo=mid+1}
+ change(s,lo,1,'rise')
  }else{
- let side=kind==='back'?1:0
- exchange(j,side,-1,'放出')
- path=side?[Q,L]:[L,Q]
+ // Thin per-quantum clocks by the local Boltzmann factor.
+ const j=Math.floor(Math.random()*a.length),i=a[j]
+ r=Math.random()*per
+ if(r<bath+gamma){
+ const emit=r>=bath
+ a[j]=a[a.length-1];a.pop()
+ change(s,i,-1,emit?'emit':'fall')
+ if(emit)send(s,i)
+ }else if(r<bath+gamma+bath*q[i])change(s,i,1,'rise')
  }
- let lengths=path.slice(1).map(([x,y],i)=>Math.hypot(x-path[i][0],y-path[i][1]))
- packets.push({j,kind,path,lengths,d:0,total:lengths.reduce((a,b)=>a+b)})
+ }
 }
+function hitAperture(p){
+ const i=Math.floor(p.l/50),energy=hSI*freq[p.i]/1.602176634e-19
+ detection.n++;detection.energy+=energy
+ if(i<36){detection.bins[i]+=energy;detection.counts[i]++}else detection.tail++
+ if(!stamp||age-stamp.at>.72)stamp={l:p.l,e:energy,i,c:p.c,at:age}
+}
+function observed(){
+ // (c/4) × integral of 8πν²/c³ per lattice element. Divide by completed
+ // excitation trials, radiative probability and aperture solid-angle fraction.
+ const flux=2*pi*fMax**3/(3*cSI**2*modes)
+ const scale=detection.trials?flux*1.602176634e-19*walls/(radiate*detection.trials*.05*1e6):0
+ return Array.from(detection.bins,e=>e*scale)
+}
+const flightTime=.86
 function advanceLab(dt){
- if(ramp&&(heatingClock+=dt)>=4){
+ if(ramp&&(heatingClock+=dt)>=5){
  heatingClock=0;setPoint=T=Math.min(7000,T+500);resetSpectrum();if(T===7000)ramp=false}
- advanceSpectrum(dt)
- for(let j=0;j<3;j++){
- let b=bands[j],a=atoms[j],s=cycles[j]
- for(let v of a)v.phase+=dt*2*pi*900/b.l
- // Compress the large range of spectral photon flux for classroom visibility.
- let flux=power(b.l,T)*b.l/(power(440,7000)*440)
- s.progress+=dt*(.036+.39*Math.pow(flux,.34))
- if(s.progress>=1){
- s.progress-=1
- let kind=s.step%2?'back':'across'
- let side=kind==='back'?1:0
- if(a[side].n>0){send(j,kind);s.step++}
- else {exchange(j,side,1,'受熱');s.progress=.73}
+ age+=dt
+ // Fixed work per second at all T. Each round visits all sectors in random order.
+ const rate=mode==='slow'?4:mode==='fast'?2300:age<3?17:age<8?160:560
+ credit+=dt*rate
+ const count=Math.floor(credit);credit-=count
+ if(count)exposure.push({born:t,count})
+ for(let a=0;a<count;a++){
+ if(!order){order=Array.from({length:walls},(_,j)=>j)}
+ let k=Math.floor(Math.random()*order.length)
+ updateSite(sites[order[k]])
+ order[k]=order[order.length-1];order.pop();if(!order.length)order=0
  }
- // Heat bath re-excites depleted oscillators and accepts excess energy.
- for(let side=0;side<2;side++)if(a[side].until<t){
- if(!a[side].n)exchange(j,side,1,'受熱')
- else if(a[side].n>1)exchange(j,side,-1,'傳熱')
+ if(lamp&&t>=nextInput){
+ const f=cSI/(bands[incident%3].l*1e-9)
+ send(null,Math.floor((f/fMax)**3*modes),true);nextInput=t+2.2}
+ while(exposure.length&&t-exposure[0].born>=flightTime)detection.trials+=exposure.shift().count
+ flights=flights.filter(p=>{
+ if(t-p.born<flightTime)return true
+ if(p.escapes){if(!p.hit){ledger.escape++;if(p.epoch===epoch)hitAperture(p)}p.hit=true;return t-p.born<flightTime*1.26}
+ else{
+ const s=sites[p.k-1]
+ change(s,p.i,1,p.external?'input':'absorb')
+ if(p.external)absorbed++
+ s.flash=t+.14;s.col=p.c;s.sign='+'
  }
- }
- if(lamp&&t>=nextInput){send([1,0,2][inCount++%3],'in');nextInput=t+3.8}
- packets=packets.filter(p=>{
- p.d+=dt*179
- if(p.d<p.total)return true
- {exchange(p.j,p.kind==='across'?1:0,1,'吸收');if(p.kind==='in')absorbed++}
  return false})
+ for(const s of sites)s.phase+=dt*2*pi*(1.35+.12*sin(s.angle))
 }
 function liveCavity(){
- const labels=[];const X=l=>808+572*l/1800
- const values=observed(),maxP=Math.max(zoom?power(peak(T),T)*1.18:225,Math.max(...values)*1.08,reference?power(peak(reference),reference)*1.1:0),H=p=>486-316*p/maxP
- title('小孔射出的光，如何累積成光譜？','隨機取樣　／　T = '+T.toLocaleString('en-US')+' K')
- txt('上下壁取樣',45,106,23,W,'left',true)
- txt('外來光 '+(lamp?'開':'關')+'　｜　吸收外光 '+absorbed+' / '+incident,718,106,21,lamp?A:M,'right')
- let wall=[[617,310],[617,146],[128,146],[128,550],[617,550],[617,386]]
- line(wall,O+'40',24);line(wall,O,3)
- if(ramp){for(let i=0;i<4;i++){let x=302+47*i;arrow(x,543,x,518,O)}}
- txt('小孔',701,269,21,W,'center');drawFlights()
- for(let [j,b] of bands.entries()){
- g.globalAlpha=focus<0||focus===j?1:.36
- txt(b.name,62,b.y-17,23,b.c,'center',true);txt(b.l+' nm',62,b.y+16,20,W,'center')
- for(let side=0;side<=1;side++){
- let a=atoms[j][side],sign=side?-1:1,x=side?617:128,y=side?b.ry:b.y
- let d=72+14*Math.sqrt(a.n)*sin(a.phase),xx=x+sign*d
- let pts=[[x,y]];for(let k=0;k<13;k++)pts.push([x+sign*(8+(d-18)*k/12),y+(k%2?8:-8)])
- pts.push([xx,y]);line(pts,b.c,2.6)
- dot(xx,y,11,b.c,a.until>t?20:5)
- if(t<a.until){g.strokeStyle=b.c;g.lineWidth=2;g.beginPath();g.arc(xx,y,17,0,2*pi);g.stroke()}
- let info=t<a.until?a.last+' '+a.before+'→'+a.n:'n = '+a.n
- let tx=side?544:201,ty=y+(side&&j<2?-31:35)
- labels.push([tx,ty,info,t<a.until?b.c:W,g.globalAlpha])
+ const X=l=>808+572*l/1800
+ const values=observed(),maxP=Math.max(zoom?(theory?power(peak(T),T)*1.18:1):225,Math.max(...values)*1.08,theory&&reference?power(peak(reference),reference)*1.1:0),H=p=>486-316*p/maxP
+ title('振子交換能量，光譜會長成什麼樣子？','熱浴溫度　'+T.toLocaleString('en-US')+' K')
+ txt('腔壁振子群',44,105,23,W,'left',true)
+ txt('腔內再吸收 '+ledger.absorb.toLocaleString()+'　｜　外光吸收 '+absorbed+' / '+incident,715,105,20,A,'right')
+ g.beginPath();g.arc(cx,cy,radius+6,step/2,2*pi-step/2);g.strokeStyle=O+'75';g.lineWidth=12;g.stroke()
+ line([point(-step/2),point(step/2)],A,2,[4,4]);txt('小孔',622,251,22,A,'center')
+ for(const s of sites){
+ const [x,y]=point(s.angle,radius+4),d=25+5*sin(s.phase)
+ g.save();g.translate(x,y);g.rotate(s.angle+pi)
+ line([[0,0],[5,0],[8,4],[11,-4],[14,4],[17,-4],[d,0]],M,2)
+ const hot=s.flash>t
+ dot(d,0,7,hot?s.col:W,hot?12:0)
+ if(hot){const [xx,yy]=point(s.angle,radius-45);g.restore();txt(s.sign,xx,yy,21,s.col,'center',true)}
+ else g.restore()
+ }
+ for(const p of flights){
+ if(!p.show&&!p.escapes)continue
+ g.globalAlpha=focus<0||Math.floor(p.l/50)===Math.floor(bands[focus].l/50)?1:.17
+ const a=(t-p.born)/flightTime
+ const x=p.x+(p.u-p.x)*a,y=p.y+(p.v-p.y)*a
+ if(!p.show&&mode!=='slow'){g.globalAlpha*=.47;dot(x,y,2.5,p.c);g.globalAlpha=1;continue}
+ if(p.external)line([[p.x,p.y],[x,y]],p.c+'99',1.5,[4,5])
+ g.save();g.translate(x,y);g.rotate(Math.atan2(p.v-p.y,p.u-p.x))
+ const scale=Math.min(1,Math.max(.15,a*7),p.escapes?1:Math.max(.15,(1-a)*7),Math.hypot(p.v-p.y,p.u-p.x)/62)
+ g.scale(scale,scale)
+ const pts=[]
+ for(let j=-19;j<=19;j++)pts.push([j,6*sin(2*pi*j/Math.min(26,Math.max(8,p.l*.022)))*Math.exp(-j*j/230)])
+ line(pts,p.c,2.5);line([[13,-4],[20,0],[13,4]],p.c,2.5);g.restore()
  }
  g.globalAlpha=1
- }
- // Packet flow, with a dashed external ray and solid thermal packets.
- for(let p of packets){
- let b=bands[p.j],d=p.d,k=0
- while(k<p.lengths.length-1&&d>p.lengths[k])d-=p.lengths[k++]
- let [x,y]=p.path[k],[u,v]=p.path[k+1],a=Math.atan2(v-y,u-x),f=d/p.lengths[k]
- let px=mix(x,u,f),py=mix(y,v,f)
- g.globalAlpha=focus<0||focus===p.j?1:.16
- if(p.kind==='in')line([...p.path.slice(0,k+1),[px,py]],b.c+'aa',2,[6,6])
- g.save();g.beginPath();g.rect(118,146,650,404);g.clip();g.translate(px,py);g.rotate(a)
- let pts=[]
- for(let s=-34;s<=34;s++)pts.push([s,10*sin(2*pi*s/(b.l*.028))*Math.exp(-s*s/650)])
- line(pts,b.c,3);line([[25,-6],[36,0],[25,6]],b.c,3);g.restore()
- if(px>284&&px<465||px>650&&Math.abs(py-348)<22){
- let label=p.kind==='in'?'入射':'hν'
- let yy=py<187?py+26:px>650?py+30:py-25
- g.fillStyle=D;g.fillRect(px-24,yy-13,48,26);txt(label,px,yy,19,b.c,'center',true)}
- g.globalAlpha=1
- }
- for(let [x,y,info,c,alpha] of labels){g.globalAlpha=alpha;g.fillStyle=D;g.fillRect(x-54,y-13,108,26);txt(info,x,y,19,c,'center');g.globalAlpha=1}
-
+ if(stamp){
+ const tag=stamp.i<36?stamp.i*50+'–'+(stamp.i+1)*50+' nm':'≥ 1800 nm'
+ txt('出孔示例　'+Math.floor(stamp.l)+' nm　→　'+tag+'　+'+stamp.e.toFixed(2)+' eV',365,577,20,stamp.c,'center',true)
+ }else txt('每次交換一份 hν　｜　穿過小孔才計入',370,577,21,W,'center')
+ txt('− 放出',45,265,20,O);txt('+ 吸收',45,307,20,A);txt('每份 hν',45,359,19,W)
+ txt('腔壁放出',650,430,19,M,'center');txt(ledger.emit.toLocaleString(),650,460,20,W,'center')
  line([[799,96],[845,96]],A,4);txt('出孔統計',855,96,22,A)
- line([[984,96],[1037,96]],Y,3,[9,5]);txt('普朗克理論',1046,96,22,Y)
- txt('理論峰值 '+Math.round(peak(T))+' nm',1382,96,20,Y,'right')
+ if(theory){line([[984,96],[1037,96]],Y,3,[9,5]);txt('普朗克理論',1046,96,22,Y)
+ txt('理論峰值 '+Math.round(peak(T))+' nm',1382,96,20,Y,'right')}else txt('只顯示穿過小孔的統計結果',1380,96,21,M,'right')
  txt('光譜出射度  MW / (m² · μm)',805,133,18,W)
  txt('每格 50 nm',1380,133,19,M,'right')
  const grad=g.createLinearGradient(X(380),0,X(780),0)
@@ -400,7 +391,7 @@ function liveCavity(){
  for(let l=2;l<=1800;l+=3)points.push([X(l),H(power(l,k))])
  line(points,c,w,dash)}
  g.save();g.beginPath();g.rect(808,155,575,336);g.clip()
- if(reference&&reference!==T)plot(reference,M,2,[3,5])
+ if(theory&&reference&&reference!==T)plot(reference,M,2,[3,5])
  if(stamp&&stamp.i<36&&age-stamp.at<1){
  g.fillStyle=stamp.c+'38';g.fillRect(X(50*stamp.i),160,X(50)-808,326)}
  if(detection.n){
@@ -411,24 +402,25 @@ function liveCavity(){
  path.push([x,y],[x+w,y])})
  line(path,A,2.8)
  }
- plot(T,Y,3.4,[10,6])
- if(focus>=0){let b=bands[focus],x=X(b.l);line([[x,160],[x,486]],b.c,2,[5,4]);dot(x,H(power(b.l,T)),6,b.c)}
+ if(theory)plot(T,Y,3.4,[10,6])
+ if(focus>=0){let b=bands[focus],x=X(b.l);line([[x,160],[x,486]],b.c,2,[5,4]);if(theory)dot(x,H(power(b.l,T)),6,b.c)}
  g.restore()
- txt(reference&&reference!==T?'灰點線　'+reference+' K 理論':zoom?'縱軸自動縮放':'同尺比較，超出時放大',809,532,18,M)
+ txt(theory&&reference&&reference!==T?'灰點線　'+reference+' K 理論':zoom?'縱軸自動縮放':'同尺比較，超出時放大',809,532,18,M)
  txt('已出孔  '+detection.n.toLocaleString()+' 份',807,570,24,A,'left',true)
  txt('其中 ≥ 1800 nm　'+detection.tail.toLocaleString()+' 份',1380,570,19,W,'right')
  if(focus>=0){
  const b=bands[focus],i=Math.floor(b.l/50)
- caption(b.name+' '+b.l+' nm　｜　'+i*50+'–'+(i+1)*50+' nm 已收 '+detection.counts[i]+' 份，合計 '+detection.bins[i].toFixed(1)+' eV','波段追蹤只改變標示。所有出孔樣本都依自己的波長計入統計。')}
- else if(ramp)caption('每升高 500 K 重新統計，避免混入上個溫度的光。','按「停止升溫」固定腔溫，觀察青色階梯線的起伏如何隨樣本增加而縮小。')
- else if(!lamp)caption('外來光已關閉，腔壁仍會發射，出孔樣本繼續增加。','熱源維持腔溫。入射光與腔內被吸收的波不計入，只有向外穿過小孔的光才計入。')
- else caption('樣本越多，青色統計線會怎麼變？','上下壁按普朗克模型隨機發光。每格累加 hc / λ，用能量占比和 σT⁴ 換算。左右振子示範腔內交換。')
+ caption(b.name+' '+b.l+' nm　｜　'+i*50+'–'+(i+1)*50+' nm 已收 '+detection.counts[i]+' 份，合計 '+detection.bins[i].toFixed(1)+' eV','同一波段的波已加亮。所有出孔樣本都依自己的波長計入統計。')}
+ else if(ramp)caption('每次升溫後重新統計，避免混入上個溫度的光。','按「停止升溫」固定腔溫，觀察青色階梯線的起伏如何隨樣本增加而縮小。')
+ else if(!theory)caption('只看出孔統計，你預測峰值會落在哪裡？','固定腔溫，先觀察波長分布，再按「顯示理論」比較。切換時會保留已累積的樣本。')
+ else if(!lamp)caption('沒有外來光，受熱的腔壁仍會發出電磁波。','每個振子群包含許多頻率。升階比率由 hν 和溫度決定，撞壁再吸收，只有出孔才計入光譜。')
+ else caption('固定溫度，觀察青色統計線是否靠近黃色虛線。','熱激發由能階差 hν 與溫度決定。各方向放光，撞壁再吸收，只有出孔的能量按波長累計。')
 }
 
 function render(){
  g.fillStyle=D;g.fillRect(0,0,1440,716);[liveCavity,cavity,equilibrium,spectrum,temperature][scene]()
- $('rate').hidden=$('again').hidden=$('tools').hidden=scene!==0;$('cue').hidden=scene!==1
- if(!scene){$('oven').value=T;$('kelvin').value=T+' K';$('light').textContent='外來光　'+(lamp?'開':'關');$('light').classList.toggle('active',lamp);$('warm').textContent=ramp?'停止升溫':T>=7000?'重新升溫':'逐段加熱';$('scale').textContent=zoom?'同尺比較':'自動縮放';$('reset').textContent='↺ 重設'}else $('reset').textContent='↺ 重播'
+ $('theory').hidden=$('rate').hidden=$('again').hidden=$('tools').hidden=scene!==0;$('cue').hidden=scene!==1
+ if(!scene){$('theory').textContent=theory?'隱藏理論':'顯示理論';$('oven').value=T;$('kelvin').value=T+' K';$('light').textContent='外來光　'+(lamp?'開':'關');$('light').classList.toggle('active',lamp);$('warm').textContent=ramp?'停止升溫':T>=7000?'重新升溫':'逐段加熱';$('scale').textContent=zoom?'同尺比較':'自動縮放';$('reset').textContent='↺ 重設'}else $('reset').textContent='↺ 重播'
  if(scene===1)$('cue').value=[25,19,13,10,3,0].find(v=>v<=t)
  $('seek').value=t;$('clock').value=t.toFixed(1)+' / '+duration[scene]+' s';$('temp').value=T;$('read').value=T+' K'
  $('play').textContent=playing?'Ⅱ 暫停':'▶ 播放'
@@ -441,13 +433,14 @@ function go(i){scene=(i+5)%5;t=0;playing=true;last=performance.now();if(scene===
 names.forEach((name,i)=>{let b=document.createElement('button');b.textContent='0'+(i+1)+'　'+name;b.onclick=()=>go(i);document.querySelector('nav').append(b)})
 $('play').onclick=()=>{if(t>=duration[scene])t=0;playing=!playing;render()}
 $('law').onclick=()=>{formula=!formula;playing=false;$('law').textContent=formula?'回到振子':'看普朗克公式';render()}
-$('prev').onclick=()=>go(scene-1);$('next').onclick=()=>go(scene+1);$('reset').onclick=()=>{if(!scene){lamp=true;zoom=true;setPoint=5000;reference=0;mode='auto';$('rate').value=mode;focus=-1;$('band').value=-1}go(scene)}
+$('prev').onclick=()=>go(scene-1);$('next').onclick=()=>go(scene+1);$('reset').onclick=()=>{if(!scene){theory=true;lamp=false;zoom=true;setPoint=5000;reference=0;mode='auto';$('rate').value=mode;focus=-1;$('band').value=-1}go(scene)}
 $('oven').oninput=e=>{ramp=false;if(T!==+e.target.value){T=setPoint=+e.target.value;resetSpectrum()}render()}
 $('again').onclick=()=>{ramp=false;resetSpectrum();playing=true;render()}
 $('rate').onchange=e=>{mode=e.target.value;e.target.blur();render()}
 $('warm').onclick=()=>{if(!ramp&&T>=7000){setPoint=T=3000;resetSpectrum()}heatingClock=0;ramp=!ramp;playing=true;render()}
 $('light').onclick=()=>{lamp=!lamp;if(lamp)nextInput=Math.max(t,nextInput);render()}
-$('hold').onclick=()=>{reference=T;zoom=false;render()}
+$('theory').onclick=()=>{theory=!theory;render()}
+$('hold').onclick=()=>{theory=true;reference=T;zoom=false;render()}
 $('scale').onclick=()=>{zoom=!zoom;render()}
 $('band').onchange=e=>{focus=+e.target.value;render();e.target.blur()}
 $('cue').onchange=e=>{t=+e.target.value;playing=true;render();e.target.blur()}
