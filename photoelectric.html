@@ -35,6 +35,10 @@ article:has(#experiment:not([hidden])) #graph{max-height:290px}
  #tube{height:clamp(260px,calc(100vh - 430px),454px)}
  #status{margin:6px 0}.formula{margin:3px 0}
 }
+@media(max-width:540px){
+ #status{min-height:4.3em}
+ #guide{min-height:3em}
+}
 </style>
 <header><h1>光電效應實驗室</h1><div><button id="reset">重設裝置</button> <button id="full">全螢幕</button></div></header>
 <main><article><div class="dark"><div class="row"><b>光電流　<strong id="meter"></strong></b><button id="pause">Ⅱ 暫停動畫</button></div>
@@ -230,14 +234,31 @@ function particles(dt){
 }
 let selected={};
 function cutoff(){return Math.ceil(K*1000)/1000}
+// Scale from the whole curve, so moving along it never changes its axes.
+// For W >= 2 eV the highest possible current is below 9.31 μA.
+// 4 + 0.7p leaves headroom and p/(4 + 0.7p) increases strictly.
+function currentRange(m){
+ const capacity=45/Math.max(f,F);
+ return 4+.7*capacity*(m===3?P/100:1)
+}
 function draw(){
- let points=data[W]??=[],m=mode, xmax=[100,13,13,2][m],xmin=m===3?-4:m?3:0,ymax=[Math.max(4,Math.ceil(45/f/4)*4),4,4,Math.max(4,Math.ceil(S/4)*4)][m],X=x=>57+449*(x-xmin)/(xmax-xmin),Y=y=>266-220*y/ymax,s='',teal='#00837a',gold='#d97706';
+ let points=data[W]??=[],m=mode, xmax=[100,13,13,2][m],xmin=m===3?-4:m?3:0,autoRange=m===0||m===3,ymax=autoRange?currentRange(m):4,X=x=>57+449*(x-xmin)/(xmax-xmin),Y=y=>266-220*y/ymax,s='',teal='#00837a',gold='#d97706';
  function line(x,y,a,b,c='#dce5ed',w=1,d=''){s+='<line x1="'+x+'" y1="'+y+'" x2="'+a+'" y2="'+b+'" stroke="'+c+'" stroke-width="'+w+'" stroke-dasharray="'+d+'"/>'}
  function label(x,y,l,anchor='middle'){s+='<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'">'+l+'</text>'}
  function dot(x,y,c=gold){s+='<circle cx="'+X(x)+'" cy="'+Y(y)+'" r="7" fill="'+c+'" stroke="white" stroke-width="2"/>'}
  label(8,23,['光電流 I（μA）','最大初動能 Kₘₐₓ（eV）','遏止電壓 Vₛ（V）','光電流 I（μA）'][m],'start');
  label(520,315,m===3?'集電極電壓 V（V）':m?'頻率 f（10¹⁴ Hz）':'光強度（%）','end');
- for(let i=0;i<=4;i++){let y=i*ymax/4;line(57,Y(y),506,Y(y));label(42,Y(y)+6,y,'end')}
+ if(autoRange){
+  label(506,23,'縱軸範圍  0 – '+fix(ymax,2)+' μA','end');
+  line(57,46,506,46,'#acc0ce',1,'4 4');
+ }
+ // Keep the same numeric ticks. New divisions enter through the top edge.
+ for(let y=0;y<=ymax;y++){
+  const opacity=autoRange?Math.min(1,(ymax-y)*3):1;
+  s+='<g data-tick="'+y+'" opacity="'+opacity+'">';
+  line(57,Y(y),506,Y(y));line(51,Y(y),57,Y(y),'#677e94',1.5);
+  label(42,Y(y)+6,y,'end');s+='</g>'
+ }
  for(let i=0;i<=(m===3?6:5);i++){let x=xmin+i*(xmax-xmin)/(m===3?6:5);line(X(x),46,X(x),266);label(X(x),287,x)}
  line(57,46,57,266,'#677e94',2);line(57,266,506,266,'#677e94',2);
  $('log').hidden=$('experiment').hidden=m!==2;
@@ -246,7 +267,7 @@ function draw(){
  line(X(0),46,X(0),266,'#879ab2',2);
  let knee=S?-K:0;
  line(57,266,X(knee),266,teal,4);line(X(knee),266,X(0),Y(S),teal,4);line(X(0),Y(S),506,Y(S),teal,4);
- if(S){line(X(knee),70,X(knee),266,gold,2,'5 5');label(X(knee),35,'−Vₛ = '+fix(knee,3)+' V')}
+ if(S){line(X(knee),46,X(knee),266,gold,2,'5 5');label(236,23,'−Vₛ = '+fix(knee,3)+' V')}
  dot(V,I);put('result',S?'飽和電流 '+fix(S,3)+' μA　｜　反向區為線性近似。':'沒有光電子，無法量測遏止電壓。')
  }else if(!m){
  line(57,266,506,Y(K>0?45/f*Math.min(1,Math.max(0,1+V/K)):0),teal,4);dot(P,I);
